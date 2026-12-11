@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Der Rundungs-Tresor – Dezimalzahlen runden Klasse 6</title>
+<style>
+:root{--bg:#f5f0ff;--card:#fff;--ink:#241c35;--mut:#6a5f80;--acc:#7048e8;--ok:#2b8a3e;--bad:#c92a2a;--line:#ddd3f5}
+@media (prefers-color-scheme: dark){:root{--bg:#17121f;--card:#221b30;--ink:#efe9fb;--mut:#aa9fc4;--acc:#a78bfa;--ok:#69db7c;--bad:#ff8787;--line:#3b3052;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:680px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.5rem;margin:.2em 0;color:var(--acc)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;text-align:center}
+.mut{color:var(--mut)}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 18px;background:var(--acc);color:#fff;cursor:pointer;margin:4px}
+button.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.sel{outline:3px solid var(--ok)}
+.lv{display:block;width:100%;text-align:left;margin:6px 0}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.locks{font-size:1.8rem;letter-spacing:6px}
+.q{font-size:1.15rem;margin:14px 0 4px}
+.big{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums;margin:4px 0 12px}
+input{font:inherit;font-size:1.3rem;text-align:center;padding:6px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+#v{width:170px}
+.msg{min-height:1.6em;font-weight:700;margin-top:8px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<div id="pin">
+  <h1>▌DER RUNDUNGS-TRESOR</h1>
+  <div class="card">
+    <p>🔐 Bitte gib die PIN ein.</p>
+    <p><input id="pi" type="password" autocomplete="off" aria-label="PIN" style="width:200px"></p>
+    <p><button id="pb">Öffnen</button></p>
+    <div class="msg bad" id="pm"></div>
+  </div>
+</div>
+
+<div id="start" hidden>
+  <h1>▌DER RUNDUNGS-TRESOR</h1>
+  <div class="card">
+    <p>Graf Nenner hat die Geheimrezepte weggeschlossen! Jeder Tresor hat 5 Schlösser. Runde richtig und knacke so viele Tresore wie möglich. Du hast 3 Leben.</p>
+    <p><b>Deine Nummer:</b> <input id="num" type="text" inputmode="numeric" maxlength="6" aria-label="Schülernummer" style="width:100px"></p>
+    <p><b>Wähle dein Niveau:</b></p>
+    <div id="lvls"></div>
+    <p><button id="go">Spiel starten</button></p>
+    <p class="mut" style="font-size:.9rem">E = Einer · z = Zehntel · h = Hundertstel · t = Tausendstel. Schreibe das Ergebnis mit Komma, zum Beispiel 5,63.</p>
+  </div>
+</div>
+
+<div id="game" hidden>
+  <div class="top"><div><b id="sc"></b> <span class="mut" id="st"></span></div><div id="lives" style="font-size:1.3rem"></div></div>
+  <div class="card">
+    <div class="locks" id="locks"></div>
+    <div class="mut" id="stat"></div>
+    <div class="q" id="qt"></div>
+    <div class="big" id="qb"></div>
+    <input id="v" type="text" inputmode="decimal" autocomplete="off" aria-label="Ergebnis" placeholder="z. B. 5,63">
+    <div style="margin-top:10px"><button id="chk">Prüfen</button><button class="alt" id="hint">Tipp</button><button class="alt" id="fin">Beenden</button></div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<div id="over" hidden>
+  <div class="card">
+    <div style="font-size:3rem">🌫️🪦</div>
+    <h1 id="oh">Das Rezept ist zu Asche zerfallen!</h1>
+    <p>Du hast <b id="tres">0</b> Tresore geknackt und <b id="pts">0</b> Punkte geholt.</p>
+    <div id="rep" style="text-align:left;display:inline-block"></div>
+    <p class="mut">Zeige dieses Ergebnis deiner Lehrkraft oder schicke ihr den Text:</p>
+    <p id="code" style="font-weight:700;user-select:all;word-break:break-word"></p>
+    <button class="alt" id="cp">Ergebnis kopieren</button>
+    <p><button id="again">Nochmal spielen</button></p>
+  </div>
+</div>
+</main>
+<script>
+var $=function(x){return document.getElementById(x)};
+function hs(s){var x=5381;for(var i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))>>>0;return x}
+function tryPin(){
+  if(hs($('pi').value.trim().toUpperCase())===2795366977){$('pin').hidden=true;$('start').hidden=false}
+  else{$('pm').textContent='Falsche PIN. Frage deine Lehrkraft.';$('pi').value=''}
+}
+$('pb').onclick=tryPin;
+$('pi').addEventListener('keydown',function(e){if(e.key==='Enter')tryPin()});
+
+function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+function pick(a){return a[rnd(0,a.length-1)]}
+// Zahlen als ganze Zahl in 1e-5 (v). d = angezeigte Nachkommastellen.
+function mkv(ip,digits){return ip*100000+parseInt((digits+'00000').slice(0,5),10)}
+function fmt(v,d){
+  var ip=Math.floor(v/100000),fr=('0000'+(v%100000)).slice(-5).slice(0,d);
+  return d>0?ip+','+fr:String(ip);
+}
+function roundTo(v,p){var u=Math.pow(10,5-p);return Math.floor((v+u/2)/u)*u}
+function digs(n){var s='';for(var i=0;i<n;i++)s+=rnd(0,9);return s}
+function parseDec(s){
+  s=s.trim().replace(',','.');
+  if(!/^(\d+(\.\d*)?|\.\d+)$/.test(s))return null;
+  var p=s.split('.'),f=p[1]||'';
+  if(f.length>6)return null;
+  return parseInt(p[0]||'0',10)*1e6+parseInt((f+'000000').slice(0,6),10);
+}
+var PL=['Einer (ganze Zahl)','Zehntel','Hundertstel','Tausendstel'];
+var PS=['E','z','h','t'];
+var LV=[
+ ['1','Auf Zehntel runden'],
+ ['2','Auf Hundertstel runden'],
+ ['3','Auf Zehntel, Hundertstel oder Tausendstel runden'],
+ ['4','Aufgepasst: Neunen und Übertrag'],
+ ['5','Zurückrunden und Sachaufgaben']
+];
+var HINTS={
+ r:'Schau auf die Ziffer direkt rechts von der Stelle, auf die gerundet wird. 0 bis 4: abrunden. 5 bis 9: aufrunden.',
+ ue:'Bei 5 bis 9 wird aufgerundet. Steht davor eine 9, gibt es einen Übertrag: 9 + 1 = 10, die Ziffer davor wird um 1 größer.',
+ rv:'Überlege, welche Zahl gerade noch aufgerundet wird (endet auf 5) und welche gerade noch abgerundet wird (endet auf 4).',
+ tx:'Runde auf die verlangte Stelle: Cent = Hundertstel, Gramm = Tausendstel (bei kg), Zentimeter = Hundertstel (bei m).'
+};
+var TN={r:'Runden',ue:'Übertrag',rv:'Zurückrunden',tx:'Sachaufgabe'};
+var level=1,lives,score,streak,best,tres,lock,q,st,num_='',busy=false;
+
+function gen(){
+  var ip,p,d,v,t;
+  if(level===1){p=1;d=2;ip=rnd(1,99);v=mkv(ip,digs(2));return mk('r',v,p,d)}
+  if(level===2){p=2;d=3;ip=rnd(1,99);v=mkv(ip,digs(3));return mk('r',v,p,d)}
+  if(level===3){p=pick([1,2,3]);d=rnd(p+1,5);ip=rnd(0,99);v=mkv(ip,digs(d));return mk('r',v,p,d)}
+  if(level===4){
+    p=pick([0,1,2,3]);d=Math.min(5,p+rnd(1,2));ip=rnd(0,49);
+    var s='';for(var i=0;i<d;i++)s+=(i<p)?(Math.random()<.8?'9':rnd(0,9)):(i===p?pick(['5','5','6','7','8','9','4']):rnd(0,9));
+    return mk('ue',mkv(ip,s),p,d);
+  }
+  t=pick(['rv','rv','tx','tx']);
+  if(t==='rv'){
+    p=pick([1,2,3]);ip=rnd(1,99);
+    var wdig=digs(p);if(wdig.charAt(p-1)==='0')wdig=wdig.slice(0,p-1)+rnd(1,9);
+    var w=mkv(ip,wdig),u=Math.pow(10,5-p),big=Math.random()<.5;
+    var E=big?w+u/2-u/10:w-u/2;
+    return {t:'rv',E:E*10,qt:'Eine Zahl mit '+(p+1)+' Nachkommastellen wurde auf '+PL[p]+' gerundet und ergibt:',qb:fmt(w,p),
+      sub:'Wie lautet die '+(big?'größte':'kleinste')+' Zahl mit '+(p+1)+' Nachkommastellen, die dazu passt?',h:'rv'+w+p+big};
+  }
+  ip=rnd(1,30);d=5;v=mkv(ip,digs(5));
+  var T=pick([
+    ['Ein Taschenrechner zeigt ',' €. Gib den Betrag auf Cent genau an.',2],
+    ['Die Waage zeigt ',' kg. Gib das Gewicht auf Gramm genau an.',3],
+    ['Eine Strecke ist ',' m lang. Gib die Länge auf Zentimeter genau an.',2],
+    ['Jede Person muss ',' € bezahlen. Runde auf Cent.',2]
+  ]);
+  return {t:'tx',E:roundTo(v,T[2])*10,qt:T[0]+fmt(v,5)+T[1],qb:'',h:'tx'+v+T[2]};
+}
+function mk(t,v,p,d){
+  return {t:t,E:roundTo(v,p)*10,qt:'Runde auf '+PL[p]+' ('+PS[p]+'):',qb:fmt(v,d),h:'r'+v+p};
+}
+function make(){
+  for(var k=0;k<100;k++){var r=gen();if(!q||q.h!==r.h)return r}
+}
+function bar(){
+  $('sc').textContent=score+' Punkte';
+  $('st').textContent=streak>1?'🔥 Serie '+streak:'';
+  $('lives').textContent='❤️'.repeat(lives)+'🖤'.repeat(3-lives);
+  var h='';for(var i=0;i<5;i++)h+=(i<lock?'🔓':'🔒');$('locks').textContent=h;
+}
+function draw(){
+  bar();
+  $('stat').textContent='Niveau '+level+' · Tresor Nr. '+(tres+1)+' · Schloss '+(lock+1)+' von 5';
+  $('qt').textContent=q.qt;$('qb').textContent=q.qb;
+  if(q.sub){var s=document.createElement('div');s.textContent=q.sub;s.className='q';$('qb').appendChild(s)}
+  $('v').value='';$('v').focus();
+}
+function msg(s,c){$('msg').textContent=s;$('msg').className='msg '+(c||'')}
+function show(id){['pin','start','game','over'].forEach(function(k){$(k).hidden=(k!==id)})}
+function begin(){
+  num_=$('num').value.trim();
+  if(!num_){$('num').focus();$('num').style.borderColor='var(--bad)';return}
+  st={ok:0,bad:0,cat:{}};
+  lives=3;score=0;streak=0;best=0;tres=0;lock=0;q=null;busy=false;
+  q=make();show('game');msg('');draw();
+}
+function rec(ok){
+  st[ok?'ok':'bad']++;
+  var c=st.cat[q.t]||(st.cat[q.t]={ok:0,n:0});c.n++;if(ok)c.ok++;
+}
+$('chk').onclick=function(){
+  if(busy)return;
+  var v=parseDec($('v').value);
+  if(v===null){msg('Bitte eine Zahl mit Komma eintragen, zum Beispiel 5,63.','bad');return}
+  if(v===q.E){
+    streak++;if(streak>best)best=streak;
+    score+=10;rec(true);lock++;busy=true;bar();
+    var bonus=lock>=5;
+    msg(bonus?'🎉 Tresor geknackt! Rezept gerettet, +25 Bonus':'Richtig! +10','ok');
+    setTimeout(function(){
+      busy=false;
+      if(bonus){lock=0;tres++;score+=25}
+      q=make();draw();msg('');
+    },bonus?1900:1300);
+  }else{
+    lives--;streak=0;rec(false);bar();
+    if(lives<=0)finish();
+    else msg('Leider falsch. Noch '+lives+' Leben. Tipp: '+HINTS[q.t],'bad');
+  }
+};
+function pct(a,b){return b?Math.round(100*a/b):0}
+function lev(){var t=st.ok+st.bad,p=pct(st.ok,t);return t<5?['⚪','Zu wenige Aufgaben']:p>=85?['🟢','Sicher']:p>=60?['🟡','Fast sicher']:['🔴','Nochmal üben']}
+function finish(){
+  $('tres').textContent=tres;$('pts').textContent=score;
+  $('oh').textContent=lives<=0?'Das Rezept ist zu Asche zerfallen!':'Spiel beendet';
+  var t=st.ok+st.bad,L=lev();
+  var cats=Object.keys(st.cat).map(function(k){return TN[k]+' '+st.cat[k].ok+'/'+st.cat[k].n}).join(', ');
+  var rows=['Nummer: '+num_,'Niveau: '+level,'Richtig: '+st.ok+' von '+t+' ('+pct(st.ok,t)+' %)','Nach Aufgabenart: '+(cats||'–'),'Beste Serie: '+best,'Einschätzung: '+L[0]+' '+L[1]];
+  $('rep').textContent='';
+  rows.forEach(function(r){var p=document.createElement('div');p.textContent=r;$('rep').appendChild(p)});
+  $('code').textContent='Nr. '+num_+' | Niveau '+level+' | '+st.ok+'/'+t+' richtig ('+pct(st.ok,t)+' %) | '+cats+' | '+L[0]+' '+L[1];
+  $('cp').textContent='Ergebnis kopieren';
+  show('over');
+}
+$('hint').onclick=function(){msg('Tipp: '+HINTS[q.t])};
+$('fin').onclick=function(){if(st&&(st.ok+st.bad)>0)finish();else show('start')};
+$('again').onclick=function(){show('start')};
+$('go').onclick=begin;
+$('cp').onclick=function(){var t=$('code').textContent,f=function(){$('cp').textContent='Bitte Text markieren und kopieren'};try{navigator.clipboard.writeText(t).then(function(){$('cp').textContent='Kopiert ✓'},f)}catch(e){f()}};
+$('v').addEventListener('keydown',function(e){if(e.key==='Enter')$('chk').click()});
+LV.forEach(function(m){
+  var b=document.createElement('button');b.className='alt lv'+(m[0]==='1'?' sel':'');b.textContent='Niveau '+m[0]+': '+m[1];
+  b.onclick=function(){level=parseInt(m[0],10);[].forEach.call($('lvls').children,function(c){c.classList.remove('sel')});b.classList.add('sel')};
+  $('lvls').appendChild(b);
+});
+</script>
+</body>
+</html>
